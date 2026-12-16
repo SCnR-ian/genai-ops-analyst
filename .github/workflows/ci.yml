@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - run: ./scripts/get_data.sh
+      - name: SQL guard, retrieval, agent loop tests (no API key needed)
+        run: python -m pytest -q
+      - name: API starts and serves the page
+        run: |
+          uvicorn opsanalyst.api:app --port 8000 &
+          sleep 5
+          curl -sf localhost:8000/health | tee health.json
+          curl -sf localhost:8000/ | grep -q "Ops Q&amp;A"
+
+  evaluate:
+    # Retrieval needs no key. Text-to-SQL runs only if the repo secret ANTHROPIC_API_KEY is set.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      PYTHONPATH: src
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-dense.txt
+      - run: ./scripts/get_data.sh
+      - name: Retrieval evaluation (TF-IDF vs dense embeddings vs dense + reranker)
+        run: python eval/run_eval.py --retrieval tfidf dense dense+rerank
+      - name: Text-to-SQL evaluation (schema only vs RAG)
+        if: env.ANTHROPIC_API_KEY != ''
+        run: python eval/run_eval.py --sql
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add results/eval.json
+          git diff --cached --quiet || (git commit -m "Update evaluation results [skip ci]" && git push)
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t genai-ops-analyst .
+      - name: Container serves /health
+        run: |
+          docker run -d -p 8000:8000 --name app genai-ops-analyst
+          for i in $(seq 1 20); do curl -sf localhost:8000/health && break; sleep 2; done
+          curl -sf localhost:8000/health | grep -q '"database":true'
