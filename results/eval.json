@@ -11,60 +11,592 @@
       "recall_at_4": 0.6708333333333333,
       "all_needed_chunks_at_4": 0.4,
       "mrr": 0.8166666666666667,
-      "ms_per_query": 19.5
+      "ms_per_query": 19.9
     },
     "dense+rerank": {
       "recall_at_4": 0.825,
       "all_needed_chunks_at_4": 0.65,
       "mrr": 0.9083333333333334,
-      "ms_per_query": 1546.6
+      "ms_per_query": 1576.9
     }
   },
   "model": "claude-sonnet-5-5",
   "text_to_sql": {
     "schema_only": {
       "config": "schema_only",
-      "execution_accuracy": 0.0,
-      "correct": 0,
+      "execution_accuracy": 0.325,
+      "correct": 13,
       "questions": 40,
-      "sql_errors_after_retry": 2,
+      "sql_errors_after_retry": 1,
       "details": [
         {
           "id": "q01",
-          "ok": false,
-          "sql": null,
-          "error": "APIConnectionError: Connection to api.anthropic.com failed: LocalProtocolError",
-          "attempts": 0
+          "ok": true,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS total_net_revenue_2022 FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE DATE(o.OrderDate) >= DATE('2022-01-01') AND DATE(o.OrderDate) < DATE('2023-01-01') LIMIT 200",
+          "error": null,
+          "attempts": 1
         },
         {
           "id": "q02",
+          "ok": true,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS total_revenue_2022 FROM \"Orders\" AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE DATE(o.OrderDate) >= DATE('2022-01-01') AND DATE(o.OrderDate) < DATE('2023-01-01') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q03",
+          "ok": false,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue_fy2023 FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE DATE(o.OrderDate) >= DATE('2023-01-01') AND DATE(o.OrderDate) <= DATE('2023-12-31') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q04",
+          "ok": false,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue_fy2022 FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE DATE(o.OrderDate) >= DATE('2022-01-01') AND DATE(o.OrderDate) <= DATE('2022-12-31') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q05",
+          "ok": true,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity), 2) AS gross_sales_before_discount_2021 FROM \"Orders\" AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE DATE(o.OrderDate) >= DATE('2021-01-01') AND DATE(o.OrderDate) < DATE('2022-01-01') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q06",
+          "ok": true,
+          "sql": "SELECT ROUND(SUM(UnitPrice * Quantity * Discount), 2) AS total_discount_amount FROM \"Order Details\" LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q07",
+          "ok": false,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue_fy2023_q3 FROM \"Orders\" AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE DATE(o.OrderDate) >= DATE('2023-07-01') AND DATE(o.OrderDate) < DATE('2023-10-01') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q08",
+          "ok": false,
+          "sql": "/* Assumption: no fiscal calendar was provided, so FY2023 Q1 is taken as Jan 1 – Mar 31, 2023 (calendar-year fiscal year). */ /* Revenue = net sales after discount, by order date. */ SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS fy2023_q1_revenue FROM \"Orders\" AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE DATE(o.OrderDate) >= DATE('2023-01-01') AND DATE(o.OrderDate) < DATE('2023-04-01') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q09",
+          "ok": false,
+          "sql": "/* Assumptions (no business definitions were provided): FY2022 = calendar year 2022; net revenue = SUM(UnitPrice * Quantity * (1 - Discount)), excluding freight; orders are dated by OrderDate. */ SELECT 'Q' || ((CAST(STRFTIME('%m', DATE(o.OrderDate)) AS INTEGER) + 2) / 3) AS fiscal_quarter FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE DATE(o.OrderDate) >= DATE('2022-01-01') AND DATE(o.OrderDate) < DATE('2023-01-01') GROUP BY fiscal_quarter ORDER BY SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)) DESC LIMIT 1",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q10",
           "ok": false,
           "sql": null,
-          "error": "APIConnectionError: Connection to api.anthropic.com failed: LocalProtocolError",
+          "error": "TokenError: Error tokenizing '.OrderID = o.OrderID\nJOIN (\n    SELECT DISTINCT e'",
           "attempts": 0
+        },
+        {
+          "id": "q11",
+          "ok": false,
+          "sql": "SELECT r.RegionDescription AS sales_region, ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue_2022 FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID JOIN (SELECT DISTINCT et.EmployeeID, t.RegionID FROM EmployeeTerritories AS et JOIN Territories AS t ON t.TerritoryID = et.TerritoryID) AS er ON er.EmployeeID = o.EmployeeID JOIN Regions AS r ON r.RegionID = er.RegionID WHERE DATE(o.OrderDate) >= DATE('2022-01-01') AND DATE(o.OrderDate) < DATE('2023-01-01') GROUP BY r.RegionID, r.RegionDescription ORDER BY net_revenue_2022 DESC LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q12",
+          "ok": false,
+          "sql": "/* Assumption: no business definition of \"Southern Europe\" was provided, so this uses the UN geoscheme country list. */ /* \"Shipped in 2020\" is taken to mean ShippedDate falls in 2020 (not NULL). */ SELECT COUNT(*) AS shipped_orders_southern_europe_2020 FROM \"Orders\" WHERE ShipCountry IN ('Albania', 'Andorra', 'Bosnia and Herzegovina', 'Croatia', 'Greece', 'Italy', 'Malta', 'Montenegro', 'North Macedonia', 'Portugal', 'San Marino', 'Serbia', 'Slovenia', 'Spain', 'Vatican City') AND NOT ShippedDate IS NULL AND DATE(ShippedDate) >= DATE('2020-01-01') AND DATE(ShippedDate) <= DATE('2020-12-31') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q13",
+          "ok": false,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue_south_america_last_12_months FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID JOIN Customers AS c ON c.CustomerID = o.CustomerID WHERE c.Country IN ('Argentina', 'Bolivia', 'Brazil', 'Chile', 'Colombia', 'Ecuador', 'Guyana', 'Paraguay', 'Peru', 'Suriname', 'Uruguay', 'Venezuela') AND DATE(o.OrderDate) > DATE((SELECT MAX(DATE(OrderDate)) FROM Orders), '-12 months') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q14",
+          "ok": false,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)) / COUNT(DISTINCT o.OrderID), 2) AS avg_order_value FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE o.ShipCountry IN ('USA', 'Canada', 'Mexico') AND DATE(o.OrderDate) >= DATE('2023-01-01') AND DATE(o.OrderDate) < DATE('2024-01-01') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q15",
+          "ok": false,
+          "sql": "/* Assumption: no fiscal calendar was provided, so fiscal year 2023 is treated as calendar year 2023. */ SELECT COUNT(*) AS order_count FROM \"Orders\" WHERE DATE(OrderDate) >= DATE('2023-01-01') AND DATE(OrderDate) <= DATE('2023-12-31') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q16",
+          "ok": true,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)) * 1.0 / COUNT(DISTINCT o.OrderID), 2) AS avg_order_value_2021 FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE DATE(o.OrderDate) >= DATE('2021-01-01') AND DATE(o.OrderDate) < DATE('2022-01-01') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q17",
+          "ok": false,
+          "sql": "SELECT COUNT(*) AS order_count FROM \"Orders\" WHERE DATE(OrderDate) >= DATE('now', '-12 months') AND DATE(OrderDate) <= DATE('now') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q18",
+          "ok": true,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue_last_12_months FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE DATE(o.OrderDate) > DATE((SELECT MAX(DATE(OrderDate)) FROM Orders), '-12 months') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q19",
+          "ok": false,
+          "sql": "SELECT COUNT(*) AS shipped_orders, SUM(CASE WHEN DATE(ShippedDate) > DATE(RequiredDate) THEN 1 ELSE 0 END) AS late_orders, ROUND(100.0 * SUM(CASE WHEN DATE(ShippedDate) > DATE(RequiredDate) THEN 1 ELSE 0 END) / COUNT(*), 2) AS late_shipment_rate_pct FROM \"Orders\" WHERE NOT ShippedDate IS NULL LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q20",
+          "ok": false,
+          "sql": "SELECT s.CompanyName AS shipper_name, COUNT(*) AS shipped_orders, SUM(CASE WHEN DATE(o.ShippedDate) > DATE(o.RequiredDate) THEN 1 ELSE 0 END) AS late_orders, ROUND(100.0 * SUM(CASE WHEN DATE(o.ShippedDate) > DATE(o.RequiredDate) THEN 1 ELSE 0 END) / COUNT(*), 2) AS late_rate_pct FROM \"Orders\" AS o JOIN \"Shippers\" AS s ON s.ShipperID = o.ShipVia WHERE NOT o.ShippedDate IS NULL GROUP BY s.ShipperID, s.CompanyName ORDER BY late_rate_pct DESC LIMIT 1",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q21",
+          "ok": false,
+          "sql": "SELECT COUNT(*) AS late_shipped_orders FROM \"Orders\" WHERE NOT ShippedDate IS NULL AND DATE(ShippedDate) > DATE(RequiredDate) AND DATE(ShippedDate) >= DATE('2023-01-01') AND DATE(ShippedDate) <= DATE('2023-12-31') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q22",
+          "ok": false,
+          "sql": "SELECT r.RegionDescription AS sales_region, COUNT(DISTINCT o.OrderID) AS shipped_orders, COUNT(DISTINCT CASE WHEN DATE(o.ShippedDate) > DATE(o.RequiredDate) THEN o.OrderID END) AS late_orders, ROUND(1.0 * COUNT(DISTINCT CASE WHEN DATE(o.ShippedDate) > DATE(o.RequiredDate) THEN o.OrderID END) / COUNT(DISTINCT o.OrderID), 4) AS late_shipment_rate FROM Orders AS o JOIN EmployeeTerritories AS et ON et.EmployeeID = o.EmployeeID JOIN Territories AS t ON t.TerritoryID = et.TerritoryID JOIN Regions AS r ON r.RegionID = t.RegionID WHERE NOT o.ShippedDate IS NULL AND DATE(o.OrderDate) >= DATE('2022-01-01') AND DATE(o.OrderDate) < DATE('2023-01-01') GROUP BY r.RegionDescription ORDER BY late_shipment_rate DESC LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q23",
+          "ok": true,
+          "sql": "SELECT COUNT(*) AS unshipped_orders FROM \"Orders\" WHERE ShippedDate IS NULL LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q24",
+          "ok": false,
+          "sql": "SELECT ROUND(f.total_freight, 2) AS total_freight, ROUND(r.net_revenue, 2) AS net_revenue, ROUND(f.total_freight / r.net_revenue, 4) AS freight_ratio FROM (SELECT SUM(Freight) AS total_freight FROM Orders WHERE DATE(OrderDate) >= DATE('2022-01-01') AND DATE(OrderDate) < DATE('2023-01-01')) AS f CROSS JOIN (SELECT SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)) AS net_revenue FROM \"Order Details\" AS od JOIN Orders AS o ON o.OrderID = od.OrderID WHERE DATE(o.OrderDate) >= DATE('2022-01-01') AND DATE(o.OrderDate) < DATE('2023-01-01')) AS r LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q25",
+          "ok": true,
+          "sql": "SELECT ROUND(SUM(Freight), 2) AS total_freight_2023 FROM Orders WHERE DATE(OrderDate) >= DATE('2023-01-01') AND DATE(OrderDate) < DATE('2024-01-01') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q26",
+          "ok": true,
+          "sql": "/* No definition of \"active\" was provided, so this assumes an active customer is one with at least one order. */ SELECT COUNT(DISTINCT o.CustomerID) AS active_customers FROM \"Orders\" AS o JOIN \"Customers\" AS c ON c.CustomerID = o.CustomerID LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q27",
+          "ok": true,
+          "sql": "SELECT COUNT(DISTINCT CustomerID) AS active_customers FROM \"Orders\" WHERE DATE(OrderDate) >= DATE((SELECT MAX(DATE(OrderDate)) FROM \"Orders\"), '-12 months') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q28",
+          "ok": false,
+          "sql": "SELECT c.CompanyName AS company_name, ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue FROM \"Orders\" AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID JOIN \"Customers\" AS c ON c.CustomerID = o.CustomerID WHERE DATE(o.OrderDate) >= DATE('2023-01-01') AND DATE(o.OrderDate) <= DATE('2023-12-31') GROUP BY c.CustomerID, c.CompanyName ORDER BY SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)) DESC LIMIT 1",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q29",
+          "ok": true,
+          "sql": "SELECT COUNT(*) AS customers_without_orders FROM \"Customers\" AS c WHERE NOT EXISTS(SELECT 1 FROM \"Orders\" AS o WHERE o.CustomerID = c.CustomerID) LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q30",
+          "ok": false,
+          "sql": "SELECT ProductName AS product_name FROM Products WHERE UnitsInStock <= ReorderLevel AND Discontinued = '0' ORDER BY ProductName LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q31",
+          "ok": false,
+          "sql": "SELECT COUNT(*) AS products_needing_restock FROM \"Products\" WHERE UnitsInStock < ReorderLevel AND Discontinued = '0' LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q32",
+          "ok": false,
+          "sql": "SELECT ROUND(SUM(UnitsInStock * UnitPrice), 2) AS inventory_value FROM Products LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q33",
+          "ok": false,
+          "sql": "SELECT COUNT(*) AS product_count FROM \"Products\" LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q34",
+          "ok": false,
+          "sql": "SELECT c.CategoryName AS category, ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID JOIN Products AS p ON p.ProductID = od.ProductID JOIN Categories AS c ON c.CategoryID = p.CategoryID WHERE DATE(o.OrderDate) >= DATE('2022-01-01') AND DATE(o.OrderDate) <= DATE('2022-12-31') GROUP BY c.CategoryID, c.CategoryName ORDER BY net_revenue DESC LIMIT 1",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q35",
+          "ok": false,
+          "sql": "SELECT p.ProductName AS product_name, SUM(od.Quantity) AS total_units_sold FROM \"Order Details\" AS od JOIN Orders AS o ON o.OrderID = od.OrderID JOIN Products AS p ON p.ProductID = od.ProductID WHERE DATE(o.OrderDate) >= DATE('2021-01-01') AND DATE(o.OrderDate) < DATE('2022-01-01') GROUP BY p.ProductID, p.ProductName ORDER BY total_units_sold DESC LIMIT 1",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q36",
+          "ok": true,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue_2022_discontinued FROM \"Order Details\" AS od JOIN Orders AS o ON o.OrderID = od.OrderID JOIN Products AS p ON p.ProductID = od.ProductID WHERE p.Discontinued IN ('1', 'y', 'Y') AND DATE(o.OrderDate) >= DATE('2022-01-01') AND DATE(o.OrderDate) <= DATE('2022-12-31') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q37",
+          "ok": false,
+          "sql": "SELECT e.FirstName || ' ' || e.LastName AS employee_name, ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID JOIN Employees AS e ON e.EmployeeID = o.EmployeeID WHERE DATE(o.OrderDate) >= DATE('2023-01-01') AND DATE(o.OrderDate) <= DATE('2023-12-31') GROUP BY e.EmployeeID, e.FirstName, e.LastName ORDER BY SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)) DESC LIMIT 1",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q38",
+          "ok": true,
+          "sql": "SELECT e.FirstName || ' ' || e.LastName AS EmployeeFullName, COUNT(o.OrderID) AS OrderCount FROM \"Employees\" AS e LEFT JOIN \"Orders\" AS o ON o.EmployeeID = e.EmployeeID AND DATE(o.OrderDate) >= DATE('2022-01-01') AND DATE(o.OrderDate) < DATE('2023-01-01') GROUP BY e.EmployeeID, e.FirstName, e.LastName ORDER BY OrderCount DESC LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q39",
+          "ok": false,
+          "sql": "SELECT s.SupplierID, s.CompanyName AS supplier, ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue FROM Suppliers AS s JOIN Products AS p ON p.SupplierID = s.SupplierID JOIN \"Order Details\" AS od ON od.ProductID = p.ProductID GROUP BY s.SupplierID, s.CompanyName ORDER BY net_revenue DESC LIMIT 1",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q40",
+          "ok": false,
+          "sql": "SELECT STRFTIME('%Y-%m', DATE(o.OrderDate)) AS month, ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue FROM \"Orders\" AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE DATE(o.OrderDate) >= DATE('2023-01-01') AND DATE(o.OrderDate) < DATE('2024-01-01') GROUP BY STRFTIME('%Y-%m', DATE(o.OrderDate)) ORDER BY net_revenue DESC LIMIT 1",
+          "error": null,
+          "attempts": 1
         }
       ]
     },
     "rag_dense+rerank": {
       "config": "rag_dense+rerank",
-      "execution_accuracy": 0.0,
-      "correct": 0,
+      "execution_accuracy": 0.7,
+      "correct": 28,
       "questions": 40,
-      "sql_errors_after_retry": 2,
+      "sql_errors_after_retry": 0,
       "details": [
         {
           "id": "q01",
-          "ok": false,
-          "sql": null,
-          "error": "APIConnectionError: Connection to api.anthropic.com failed: LocalProtocolError",
-          "attempts": 0
+          "ok": true,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE DATE(o.OrderDate) >= DATE('2022-01-01') AND DATE(o.OrderDate) <= DATE('2022-12-31') LIMIT 200",
+          "error": null,
+          "attempts": 1
         },
         {
           "id": "q02",
+          "ok": true,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue_2022 FROM \"Orders\" AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE DATE(o.OrderDate) >= DATE('2022-01-01') AND DATE(o.OrderDate) <= DATE('2022-12-31') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q03",
+          "ok": true,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue_fy2023 FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE DATE(o.OrderDate) >= DATE('2022-07-01') AND DATE(o.OrderDate) <= DATE('2023-06-30') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q04",
+          "ok": true,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE DATE(o.OrderDate) >= DATE('2021-07-01') AND DATE(o.OrderDate) <= DATE('2022-06-30') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q05",
+          "ok": true,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity), 2) AS gross_sales_2021 FROM \"Order Details\" AS od JOIN \"Orders\" AS o ON o.OrderID = od.OrderID WHERE DATE(o.OrderDate) >= DATE('2021-01-01') AND DATE(o.OrderDate) < DATE('2022-01-01') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q06",
+          "ok": true,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity * od.Discount), 2) AS total_discount_amount FROM \"Order Details\" AS od LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q07",
+          "ok": true,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE DATE(o.OrderDate) >= DATE('2023-01-01') AND DATE(o.OrderDate) <= DATE('2023-03-31') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q08",
+          "ok": true,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE DATE(o.OrderDate) >= DATE('2022-07-01') AND DATE(o.OrderDate) <= DATE('2022-09-30') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q09",
           "ok": false,
-          "sql": null,
-          "error": "APIConnectionError: Connection to api.anthropic.com failed: LocalProtocolError",
-          "attempts": 0
+          "sql": "SELECT CASE WHEN DATE(o.OrderDate) >= '2021-07-01' AND DATE(o.OrderDate) <= '2021-09-30' THEN 'Q1' WHEN DATE(o.OrderDate) >= '2021-10-01' AND DATE(o.OrderDate) <= '2021-12-31' THEN 'Q2' WHEN DATE(o.OrderDate) >= '2022-01-01' AND DATE(o.OrderDate) <= '2022-03-31' THEN 'Q3' WHEN DATE(o.OrderDate) >= '2022-04-01' AND DATE(o.OrderDate) <= '2022-06-30' THEN 'Q4' END AS fiscal_quarter, ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE DATE(o.OrderDate) >= '2021-07-01' AND DATE(o.OrderDate) <= '2022-06-30' GROUP BY fiscal_quarter ORDER BY net_revenue DESC LIMIT 1",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q10",
+          "ok": false,
+          "sql": "SELECT CASE WHEN o.ShipCountry IN ('USA', 'Canada', 'Mexico') THEN 'North America' WHEN o.ShipCountry IN ('Brazil', 'Venezuela', 'Argentina') THEN 'South America' WHEN o.ShipCountry IN ('Germany', 'France', 'UK', 'Ireland', 'Belgium', 'Switzerland', 'Austria') THEN 'Western Europe' WHEN o.ShipCountry IN ('Spain', 'Italy', 'Portugal') THEN 'Southern Europe' WHEN o.ShipCountry IN ('Sweden', 'Finland', 'Denmark', 'Norway', 'Poland') THEN 'Northern & Eastern Europe' END AS sales_region, ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE DATE(o.OrderDate) >= DATE('2022-07-01') AND DATE(o.OrderDate) <= DATE('2023-06-30') AND o.ShipCountry IN ('USA', 'Canada', 'Mexico', 'Brazil', 'Venezuela', 'Argentina', 'Germany', 'France', 'UK', 'Ireland', 'Belgium', 'Switzerland', 'Austria', 'Spain', 'Italy', 'Portugal', 'Sweden', 'Finland', 'Denmark', 'Norway', 'Poland') GROUP BY sales_region ORDER BY net_revenue DESC LIMIT 1",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q11",
+          "ok": true,
+          "sql": "SELECT CASE WHEN o.ShipCountry IN ('USA', 'Canada', 'Mexico') THEN 'North America' WHEN o.ShipCountry IN ('Brazil', 'Venezuela', 'Argentina') THEN 'South America' WHEN o.ShipCountry IN ('Germany', 'France', 'UK', 'Ireland', 'Belgium', 'Switzerland', 'Austria') THEN 'Western Europe' WHEN o.ShipCountry IN ('Spain', 'Italy', 'Portugal') THEN 'Southern Europe' WHEN o.ShipCountry IN ('Sweden', 'Finland', 'Denmark', 'Norway', 'Poland') THEN 'Northern & Eastern Europe' END AS sales_region, ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE DATE(o.OrderDate) >= DATE('2022-01-01') AND DATE(o.OrderDate) <= DATE('2022-12-31') AND o.ShipCountry IN ('USA', 'Canada', 'Mexico', 'Brazil', 'Venezuela', 'Argentina', 'Germany', 'France', 'UK', 'Ireland', 'Belgium', 'Switzerland', 'Austria', 'Spain', 'Italy', 'Portugal', 'Sweden', 'Finland', 'Denmark', 'Norway', 'Poland') GROUP BY sales_region ORDER BY net_revenue DESC LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q12",
+          "ok": true,
+          "sql": "SELECT COUNT(DISTINCT o.OrderID) AS order_count FROM Orders AS o WHERE o.ShipCountry IN ('Spain', 'Italy', 'Portugal') AND DATE(o.OrderDate) >= DATE('2020-01-01') AND DATE(o.OrderDate) < DATE('2021-01-01') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q13",
+          "ok": false,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue_south_america FROM Orders AS o JOIN Customers AS c ON c.CustomerID = o.CustomerID JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE c.Country IN ('Argentina', 'Bolivia', 'Brazil', 'Chile', 'Colombia', 'Ecuador', 'Guyana', 'Paraguay', 'Peru', 'Suriname', 'Uruguay', 'Venezuela') AND DATE(o.OrderDate) > '2022-10-28' AND DATE(o.OrderDate) <= '2023-10-28' LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q14",
+          "ok": true,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)) / COUNT(DISTINCT o.OrderID), 2) AS average_order_value FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE o.ShipCountry IN ('USA', 'Canada', 'Mexico') AND DATE(o.OrderDate) >= DATE('2022-07-01') AND DATE(o.OrderDate) <= DATE('2023-06-30') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q15",
+          "ok": true,
+          "sql": "SELECT COUNT(*) AS order_count FROM \"Orders\" WHERE DATE(OrderDate) >= '2022-07-01' AND DATE(OrderDate) <= '2023-06-30' LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q16",
+          "ok": true,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)) * 1.0 / NULLIF(COUNT(DISTINCT o.OrderID), 0), 2) AS average_order_value FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE DATE(o.OrderDate) >= '2021-01-01' AND DATE(o.OrderDate) < '2022-01-01' LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q17",
+          "ok": true,
+          "sql": "SELECT COUNT(DISTINCT o.OrderID) AS order_count FROM Orders AS o WHERE DATE(o.OrderDate) > '2022-10-28' AND DATE(o.OrderDate) <= '2023-10-28' LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q18",
+          "ok": true,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE DATE(o.OrderDate) > '2022-10-28' AND DATE(o.OrderDate) <= '2023-10-28' LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q19",
+          "ok": true,
+          "sql": "SELECT ROUND(1.0 * SUM(CASE WHEN DATE(ShippedDate) > DATE(RequiredDate) THEN 1 ELSE 0 END) / COUNT(*), 4) AS late_shipment_rate FROM \"Orders\" WHERE NOT ShippedDate IS NULL LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q20",
+          "ok": false,
+          "sql": "SELECT s.CompanyName AS shipper_name, COUNT(*) AS shipped_orders, SUM(CASE WHEN DATE(o.ShippedDate) > DATE(o.RequiredDate) THEN 1 ELSE 0 END) AS late_orders, ROUND(1.0 * SUM(CASE WHEN DATE(o.ShippedDate) > DATE(o.RequiredDate) THEN 1 ELSE 0 END) / COUNT(*), 4) AS late_shipment_rate FROM Orders AS o JOIN Shippers AS s ON s.ShipperID = o.ShipVia WHERE NOT o.ShippedDate IS NULL GROUP BY s.ShipperID, s.CompanyName ORDER BY late_shipment_rate DESC LIMIT 1",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q21",
+          "ok": true,
+          "sql": "SELECT COUNT(*) AS late_shipped_orders FROM \"Orders\" WHERE NOT ShippedDate IS NULL AND DATE(ShippedDate) > DATE(RequiredDate) AND DATE(OrderDate) >= '2022-07-01' AND DATE(OrderDate) <= '2023-06-30' LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q22",
+          "ok": false,
+          "sql": "SELECT CASE WHEN ShipCountry IN ('USA', 'Canada', 'Mexico') THEN 'North America' WHEN ShipCountry IN ('Brazil', 'Venezuela', 'Argentina') THEN 'South America' WHEN ShipCountry IN ('Germany', 'France', 'UK', 'Ireland', 'Belgium', 'Switzerland', 'Austria') THEN 'Western Europe' WHEN ShipCountry IN ('Spain', 'Italy', 'Portugal') THEN 'Southern Europe' WHEN ShipCountry IN ('Sweden', 'Finland', 'Denmark', 'Norway', 'Poland') THEN 'Northern & Eastern Europe' END AS sales_region, COUNT(*) AS shipped_orders, SUM(CASE WHEN DATE(ShippedDate) > DATE(RequiredDate) THEN 1 ELSE 0 END) AS late_orders, ROUND(1.0 * SUM(CASE WHEN DATE(ShippedDate) > DATE(RequiredDate) THEN 1 ELSE 0 END) / COUNT(*), 4) AS late_shipment_rate FROM Orders WHERE NOT ShippedDate IS NULL AND DATE(OrderDate) >= '2022-01-01' AND DATE(OrderDate) < '2023-01-01' AND ShipCountry IN ('USA', 'Canada', 'Mexico', 'Brazil', 'Venezuela', 'Argentina', 'Germany', 'France', 'UK', 'Ireland', 'Belgium', 'Switzerland', 'Austria', 'Spain', 'Italy', 'Portugal', 'Sweden', 'Finland', 'Denmark', 'Norway', 'Poland') GROUP BY sales_region ORDER BY sales_region LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q23",
+          "ok": true,
+          "sql": "SELECT COUNT(*) AS unshipped_orders FROM \"Orders\" WHERE ShippedDate IS NULL LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q24",
+          "ok": false,
+          "sql": "WITH order_rev AS (SELECT od.OrderID, SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)) AS net_revenue FROM \"Order Details\" AS od GROUP BY od.OrderID) SELECT ROUND(SUM(o.Freight), 2) AS total_freight, ROUND(SUM(r.net_revenue), 2) AS net_revenue, ROUND(SUM(o.Freight) * 1.0 / SUM(r.net_revenue), 4) AS freight_ratio FROM Orders AS o JOIN order_rev AS r ON r.OrderID = o.OrderID WHERE DATE(o.OrderDate) >= '2022-01-01' AND DATE(o.OrderDate) <= '2022-12-31' LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q25",
+          "ok": true,
+          "sql": "SELECT ROUND(SUM(Freight), 2) AS total_freight_2023 FROM \"Orders\" WHERE DATE(OrderDate) >= '2023-01-01' AND DATE(OrderDate) <= '2023-12-31' LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q26",
+          "ok": true,
+          "sql": "SELECT COUNT(DISTINCT o.CustomerID) AS active_customers FROM Orders AS o WHERE DATE(o.OrderDate) > DATE('2023-10-28', '-12 months') AND DATE(o.OrderDate) <= DATE('2023-10-28') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q27",
+          "ok": true,
+          "sql": "SELECT COUNT(DISTINCT o.CustomerID) AS active_customer_count FROM Orders AS o WHERE DATE(o.OrderDate) > DATE('2023-10-28', '-12 months') AND DATE(o.OrderDate) <= DATE('2023-10-28') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q28",
+          "ok": false,
+          "sql": "SELECT c.CompanyName AS company_name, ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID JOIN Customers AS c ON c.CustomerID = o.CustomerID WHERE DATE(o.OrderDate) >= DATE('2022-07-01') AND DATE(o.OrderDate) <= DATE('2023-06-30') GROUP BY c.CustomerID, c.CompanyName ORDER BY SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)) DESC LIMIT 1",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q29",
+          "ok": true,
+          "sql": "SELECT COUNT(*) AS customers_without_orders FROM \"Customers\" AS c WHERE NOT EXISTS(SELECT 1 FROM \"Orders\" AS o WHERE o.CustomerID = c.CustomerID) LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q30",
+          "ok": true,
+          "sql": "SELECT ProductName AS product_name FROM \"Products\" WHERE Discontinued = 0 AND UnitsInStock + UnitsOnOrder <= ReorderLevel ORDER BY ProductName LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q31",
+          "ok": true,
+          "sql": "SELECT COUNT(*) AS products_needing_restock FROM \"Products\" WHERE (UnitsInStock + UnitsOnOrder) <= ReorderLevel AND Discontinued = 0 LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q32",
+          "ok": true,
+          "sql": "SELECT ROUND(SUM(UnitsInStock * UnitPrice), 2) AS inventory_value FROM Products WHERE Discontinued = 0 LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q33",
+          "ok": true,
+          "sql": "SELECT COUNT(*) AS product_count FROM Products WHERE Discontinued <> '1' LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q34",
+          "ok": false,
+          "sql": "SELECT c.CategoryName AS category, ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue FROM \"Order Details\" AS od JOIN Orders AS o ON o.OrderID = od.OrderID JOIN Products AS p ON p.ProductID = od.ProductID JOIN Categories AS c ON c.CategoryID = p.CategoryID WHERE DATE(o.OrderDate) >= '2022-01-01' AND DATE(o.OrderDate) <= '2022-12-31' GROUP BY c.CategoryID, c.CategoryName ORDER BY SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)) DESC LIMIT 1",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q35",
+          "ok": false,
+          "sql": "SELECT p.ProductName AS product_name, SUM(od.Quantity) AS units_sold FROM \"Order Details\" AS od JOIN Orders AS o ON o.OrderID = od.OrderID JOIN Products AS p ON p.ProductID = od.ProductID WHERE DATE(o.OrderDate) >= DATE('2021-01-01') AND DATE(o.OrderDate) < DATE('2022-01-01') GROUP BY p.ProductID, p.ProductName ORDER BY units_sold DESC LIMIT 1",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q36",
+          "ok": true,
+          "sql": "SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue_2022_discontinued FROM \"Order Details\" AS od JOIN Orders AS o ON o.OrderID = od.OrderID JOIN Products AS p ON p.ProductID = od.ProductID WHERE p.Discontinued = 1 AND DATE(o.OrderDate) >= DATE('2022-01-01') AND DATE(o.OrderDate) < DATE('2023-01-01') LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q37",
+          "ok": false,
+          "sql": "SELECT e.FirstName || ' ' || e.LastName AS employee_name, ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID JOIN Employees AS e ON e.EmployeeID = o.EmployeeID WHERE DATE(o.OrderDate) >= DATE('2022-07-01') AND DATE(o.OrderDate) <= DATE('2023-06-30') GROUP BY e.EmployeeID, e.FirstName, e.LastName ORDER BY SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)) DESC LIMIT 1",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q38",
+          "ok": true,
+          "sql": "SELECT e.FirstName || ' ' || e.LastName AS employee_name, COUNT(DISTINCT o.OrderID) AS order_count FROM Employees AS e LEFT JOIN Orders AS o ON o.EmployeeID = e.EmployeeID AND DATE(o.OrderDate) >= DATE('2022-01-01') AND DATE(o.OrderDate) <= DATE('2022-12-31') GROUP BY e.EmployeeID, e.FirstName, e.LastName ORDER BY order_count DESC LIMIT 200",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q39",
+          "ok": false,
+          "sql": "SELECT s.CompanyName AS supplier, ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue FROM \"Order Details\" AS od JOIN Products AS p ON p.ProductID = od.ProductID JOIN Suppliers AS s ON s.SupplierID = p.SupplierID GROUP BY s.SupplierID, s.CompanyName ORDER BY SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)) DESC LIMIT 1",
+          "error": null,
+          "attempts": 1
+        },
+        {
+          "id": "q40",
+          "ok": false,
+          "sql": "SELECT STRFTIME('%Y-%m', DATE(o.OrderDate)) AS month, ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS net_revenue FROM Orders AS o JOIN \"Order Details\" AS od ON od.OrderID = o.OrderID WHERE DATE(o.OrderDate) >= DATE('2023-01-01') AND DATE(o.OrderDate) <= DATE('2023-12-31') GROUP BY STRFTIME('%Y-%m', DATE(o.OrderDate)) ORDER BY SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)) DESC LIMIT 1",
+          "error": null,
+          "attempts": 1
         }
       ]
     }
