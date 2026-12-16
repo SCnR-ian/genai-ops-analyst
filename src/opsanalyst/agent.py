@@ -64,7 +64,9 @@ def schema_text() -> str:
 
 def _client():
     import anthropic
-    return anthropic.Anthropic()
+    # Tolerate keys pasted with surrounding whitespace, quotes or a trailing backslash.
+    key = os.environ.get("ANTHROPIC_API_KEY", "").strip().strip('"\'\\ ').strip()
+    return anthropic.Anthropic(api_key=key or None)
 
 
 def _extract_sql(text: str) -> str:
