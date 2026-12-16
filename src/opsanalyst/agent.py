@@ -79,7 +79,7 @@ def generate_sql(question: str, context: list[str], llm, feedback: str | None = 
     parts.append(f"Question: {question}")
     if feedback:
         parts.append(f"Your previous query failed: {feedback}\nReturn a corrected query.")
-    msg = llm.messages.create(model=MODEL, max_tokens=1024, temperature=0, system=SYSTEM,
+    msg = llm.messages.create(model=MODEL, max_tokens=1024, system=SYSTEM,
                               messages=[{"role": "user", "content": "\n\n".join(parts)}])
     return _extract_sql("".join(b.text for b in msg.content if b.type == "text"))
 
@@ -110,7 +110,7 @@ def ask(question: str, retriever: Retriever | None = None, llm=None, explain: bo
     if explain and res.error is None:
         preview = json.dumps({"columns": res.columns, "rows": res.rows[:20]}, ensure_ascii=False, default=str)
         msg = llm.messages.create(
-            model=MODEL, max_tokens=300, temperature=0,
+            model=MODEL, max_tokens=300,
             system="Answer the user's question in their language in 1-3 sentences, using only numbers from the query result.",
             messages=[{"role": "user", "content": f"Question: {question}\nSQL: {res.sql}\nResult: {preview}"}])
         res.answer = "".join(b.text for b in msg.content if b.type == "text").strip()
