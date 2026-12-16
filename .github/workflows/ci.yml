@@ -49,6 +49,7 @@ jobs:
         if: env.ANTHROPIC_API_KEY != ''
         run: python eval/run_eval.py --sql
       - name: Commit results
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

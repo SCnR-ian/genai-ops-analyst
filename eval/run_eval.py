@@ -72,7 +72,14 @@ def eval_sql(config: str, qs: list[dict], retriever: Retriever | None) -> dict:
     correct, errors, details = 0, 0, []
     for q in qs:
         gold_cols, gold_rows = run_sql(q["gold_sql"])
-        res = ask(q["question"], retriever, explain=False)
+        try:
+            res = ask(q["question"], retriever, explain=False)
+        except Exception as e:  # API/auth/network errors: record the type, never the key
+            details.append({"id": q["id"], "ok": False, "sql": None, "error": f"{type(e).__name__}: {str(e)[:300]}", "attempts": 0})
+            errors += 1
+            if len(details) >= 2 and all(d["attempts"] == 0 for d in details):
+                break  # the API itself is failing; stop instead of burning through every question
+            continue
         ok = res.error is None and same_result(res.rows, gold_rows)
         correct += ok
         errors += res.error is not None
@@ -99,10 +106,9 @@ def main() -> None:
         if not os.environ.get("ANTHROPIC_API_KEY"):
             sys.exit("ANTHROPIC_API_KEY is not set; skipping Text-to-SQL evaluation")
         out["model"] = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-5")
-        out["text_to_sql"] = {
-            "schema_only": eval_sql("schema_only", qs, None),
-            f"rag_{args.sql_retriever}": eval_sql(f"rag_{args.sql_retriever}", qs, make_retriever(args.sql_retriever)),
-        }
+        out["text_to_sql"] = {"schema_only": eval_sql("schema_only", qs, None)}
+        (args.out).write_text(json.dumps(out, indent=2, ensure_ascii=False))  # keep partial results if the next run fails
+        out["text_to_sql"][f"rag_{args.sql_retriever}"] = eval_sql(f"rag_{args.sql_retriever}", qs, make_retriever(args.sql_retriever))
         for name, m in out["text_to_sql"].items():
             print(f"text-to-sql {name:20s} accuracy {m['execution_accuracy']:.3f} ({m['correct']}/{m['questions']})")
     args.out.parent.mkdir(parents=True, exist_ok=True)
