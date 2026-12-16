@@ -41,24 +41,43 @@ The pieces:
 
 ## Results
 
-Numbers are written by `eval/run_eval.py` to `results/eval.json`, which CI regenerates.
+All numbers are written to `results/eval.json` by `eval/run_eval.py`. Text-to-SQL used Claude Sonnet 5.5 through the API, run in GitHub Actions.
 
-**Retrieval** (40 questions, top 4 sections):
+### Text-to-SQL: definitions are what matter
 
-| Retriever | Recall@4 | All needed sections in top 4 | MRR |
-|---|---|---|---|
-| TF-IDF (character n-grams) | 0.750 | 52.5% | 0.829 |
-| Dense embeddings (multilingual-e5-small) | *CI* | *CI* | *CI* |
-| Dense + reranker (bge-reranker-base) | *CI* | *CI* | *CI* |
+40 questions in Chinese and English, each with a gold SQL query. Two scores are reported:
+- **Exact**: the generated query returns exactly the gold result.
+- **Contains answer**: the result includes the gold answer. Many "which X is highest" answers return the name plus its amount, which is correct but not an exact match.
 
-**Text-to-SQL** execution accuracy: the generated query's result must match the gold result.
+| Setup | Exact | Contains answer |
+|---|---|---|
+| Schema only | 13/40 (32.5%) | 19/40 (47.5%) |
+| **Schema + retrieved definitions (RAG)** | **28/40 (70.0%)** | **38/40 (95.0%)** |
 
-| Setup | Accuracy |
-|---|---|
-| Schema only | *CI* |
-| Schema + retrieved definitions | *CI* |
+- RAG fixed 15 questions and broke none.
+- Without definitions, the model fails almost exactly on company-specific rules:
+  - fiscal years and fiscal quarters;
+  - sales regions;
+  - "last 12 months" measured from the data cut-off;
+  - the restocking rule;
+  - excluding discontinued products from catalogue counts.
+- The 2 remaining misses:
+  - one used the customer's country and the model's own list of South American countries instead of the sales-region rule;
+  - one picked a different top customer for FY2023.
 
-*CI* marks results that are filled in when the GitHub Actions evaluation runs. The embedding models are downloaded there, and Text-to-SQL needs an API key stored as a repository secret.
+### Retrieval: a reranker beats both TF-IDF and dense embeddings alone
+
+Measured on the same 40 questions, retrieving the top 4 knowledge sections.
+
+| Retriever | Recall@4 | All needed sections in top 4 | MRR | Time per query (CI runner, CPU) |
+|---|---|---|---|---|
+| TF-IDF (character n-grams) | 0.750 | 52.5% | 0.829 | 0.6 ms |
+| Dense embeddings (multilingual-e5-small) | 0.671 | 40.0% | 0.817 | 18.5 ms |
+| **Dense + reranker (bge-reranker-base)** | **0.825** | **65.0%** | **0.908** | 1.5 s |
+
+- The small dense model alone was worse than TF-IDF. The definitions share exact terms with the questions ("FY2023", "late shipment"), which keyword matching catches well.
+- Re-scoring the top 10 candidates with a cross-encoder gave the best recall, at about 1.5 s per question on CPU.
+- That latency is acceptable next to an LLM call. On a GPU it would be far lower.
 
 ## Safety
 
@@ -76,6 +95,7 @@ export PYTHONPATH=src ANTHROPIC_API_KEY=...
 python -m opsanalyst.agent "FY2023 哪個銷售區域的淨營收最高？"
 uvicorn opsanalyst.api:app --port 8000   # web page at http://localhost:8000
 python eval/run_eval.py --retrieval tfidf dense dense+rerank --sql
+python eval/run_eval.py --rescore        # re-score saved SQL with the current metrics, no API calls
 ```
 
 Docker:

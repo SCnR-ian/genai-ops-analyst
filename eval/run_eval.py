@@ -45,7 +45,27 @@ def normalise(rows: list[list]) -> Counter:
 
 
 def same_result(pred_rows: list[list], gold_rows: list[list]) -> bool:
+    """Strict: the exact same result set (column order ignored)."""
     return normalise(pred_rows) == normalise(gold_rows)
+
+
+def contains_answer(pred_rows: list[list], gold_rows: list[list]) -> bool:
+    """Lenient: the result contains the gold answer, e.g. a top-1 question answered with
+    the name plus its amount, or a ranked list whose first row is the gold row."""
+    if same_result(pred_rows, gold_rows):
+        return True
+    if not pred_rows or not gold_rows:
+        return False
+    from itertools import permutations
+    width = len(gold_rows[0])
+    if width > len(pred_rows[0]):
+        return False
+    candidates = [pred_rows[:1]] if len(gold_rows) == 1 else [pred_rows]
+    for rows in candidates:
+        for cols in permutations(range(len(pred_rows[0])), width):
+            if same_result([[r[c] for c in cols] for r in rows], gold_rows):
+                return True
+    return False
 
 
 def make_retriever(name: str) -> Retriever:
@@ -69,7 +89,7 @@ def eval_retrieval(name: str, qs: list[dict]) -> dict:
 
 
 def eval_sql(config: str, qs: list[dict], retriever: Retriever | None) -> dict:
-    correct, errors, details = 0, 0, []
+    correct, answered, errors, details = 0, 0, 0, []
     for q in qs:
         gold_cols, gold_rows = run_sql(q["gold_sql"])
         try:
@@ -81,11 +101,32 @@ def eval_sql(config: str, qs: list[dict], retriever: Retriever | None) -> dict:
                 break  # the API itself is failing; stop instead of burning through every question
             continue
         ok = res.error is None and same_result(res.rows, gold_rows)
+        has = res.error is None and contains_answer(res.rows, gold_rows)
         correct += ok
+        answered += has
         errors += res.error is not None
-        details.append({"id": q["id"], "ok": ok, "sql": res.sql, "error": res.error, "attempts": res.attempts})
+        details.append({"id": q["id"], "ok": ok, "contains_answer": has, "sql": res.sql, "error": res.error,
+                        "attempts": res.attempts})
+    return summarise(config, qs, details, errors)
+
+
+def summarise(config: str, qs: list[dict], details: list[dict], errors: int) -> dict:
+    correct = sum(d["ok"] for d in details)
+    answered = sum(d.get("contains_answer", False) for d in details)
     return {"config": config, "execution_accuracy": correct / len(qs), "correct": correct,
+            "answer_accuracy": answered / len(qs), "contains_answer": answered,
             "questions": len(qs), "sql_errors_after_retry": errors, "details": details}
+
+
+def rescore(out: dict, qs: list[dict]) -> None:
+    """Re-score saved SQL with the current metrics (no API calls)."""
+    for name, block in out.get("text_to_sql", {}).items():
+        for d in block["details"]:
+            gold = run_sql(next(q for q in qs if q["id"] == d["id"])["gold_sql"])[1]
+            pred = run_sql(d["sql"])[1] if d["sql"] and not d["error"] else None
+            d["ok"] = pred is not None and same_result(pred, gold)
+            d["contains_answer"] = pred is not None and contains_answer(pred, gold)
+        out["text_to_sql"][name] = summarise(name, qs, block["details"], block["sql_errors_after_retry"])
 
 
 def main() -> None:
@@ -93,6 +134,7 @@ def main() -> None:
     ap.add_argument("--retrieval", nargs="*", default=[])
     ap.add_argument("--sql", action="store_true")
     ap.add_argument("--sql-retriever", default="dense+rerank")
+    ap.add_argument("--rescore", action="store_true", help="re-score saved Text-to-SQL results, no API calls")
     ap.add_argument("--out", type=Path, default=ROOT / "results" / "eval.json")
     args = ap.parse_args()
     qs = load_questions()
@@ -102,6 +144,12 @@ def main() -> None:
         out["retrieval"] = {name: eval_retrieval(name, qs) for name in args.retrieval}
         for name, m in out["retrieval"].items():
             print(f"retrieval {name:12s} recall@4 {m['recall_at_4']:.3f} all-needed@4 {m['all_needed_chunks_at_4']:.3f} MRR {m['mrr']:.3f}")
+    if args.rescore:
+        rescore(out, qs)
+    if args.sql or args.rescore:
+        if args.rescore:
+            for name, m in out.get("text_to_sql", {}).items():
+                print(f"text-to-sql {name:20s} strict {m['correct']}/{m['questions']}  contains-answer {m['contains_answer']}/{m['questions']}")
     if args.sql:
         if not os.environ.get("ANTHROPIC_API_KEY"):
             sys.exit("ANTHROPIC_API_KEY is not set; skipping Text-to-SQL evaluation")
@@ -110,7 +158,7 @@ def main() -> None:
         (args.out).write_text(json.dumps(out, indent=2, ensure_ascii=False))  # keep partial results if the next run fails
         out["text_to_sql"][f"rag_{args.sql_retriever}"] = eval_sql(f"rag_{args.sql_retriever}", qs, make_retriever(args.sql_retriever))
         for name, m in out["text_to_sql"].items():
-            print(f"text-to-sql {name:20s} accuracy {m['execution_accuracy']:.3f} ({m['correct']}/{m['questions']})")
+            print(f"text-to-sql {name:20s} strict {m['correct']}/{m['questions']}  contains-answer {m['contains_answer']}/{m['questions']}")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(out, indent=2, ensure_ascii=False))
 
