@@ -5,19 +5,19 @@
       "recall_at_4": 0.75,
       "all_needed_chunks_at_4": 0.525,
       "mrr": 0.8291666666666666,
-      "ms_per_query": 0.4
+      "ms_per_query": 0.6
     },
     "dense": {
       "recall_at_4": 0.6708333333333333,
       "all_needed_chunks_at_4": 0.4,
       "mrr": 0.8166666666666667,
-      "ms_per_query": 17.3
+      "ms_per_query": 19.5
     },
     "dense+rerank": {
       "recall_at_4": 0.825,
       "all_needed_chunks_at_4": 0.65,
       "mrr": 0.9083333333333334,
-      "ms_per_query": 1602.0
+      "ms_per_query": 1546.6
     }
   },
   "model": "claude-sonnet-5-5",
@@ -33,14 +33,14 @@
           "id": "q01",
           "ok": false,
           "sql": null,
-          "error": "TypeError: Messages.create() got an unexpected keyword argument 'temperature'",
+          "error": "APIConnectionError: Connection to api.anthropic.com failed: LocalProtocolError",
           "attempts": 0
         },
         {
           "id": "q02",
           "ok": false,
           "sql": null,
-          "error": "TypeError: Messages.create() got an unexpected keyword argument 'temperature'",
+          "error": "APIConnectionError: Connection to api.anthropic.com failed: LocalProtocolError",
           "attempts": 0
         }
       ]
@@ -56,14 +56,14 @@
           "id": "q01",
           "ok": false,
           "sql": null,
-          "error": "TypeError: Messages.create() got an unexpected keyword argument 'temperature'",
+          "error": "APIConnectionError: Connection to api.anthropic.com failed: LocalProtocolError",
           "attempts": 0
         },
         {
           "id": "q02",
           "ok": false,
           "sql": null,
-          "error": "TypeError: Messages.create() got an unexpected keyword argument 'temperature'",
+          "error": "APIConnectionError: Connection to api.anthropic.com failed: LocalProtocolError",
           "attempts": 0
         }
       ]
